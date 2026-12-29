@@ -1,0 +1,506 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover"
+  /><title>Outrun • Sunset Bay</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      touch-action: none;
+      user-select: none;
+    }
+    body {
+      margin: 0;
+      background: #132440;
+      color: white;
+      font: 700 13px Arial;
+      overflow: hidden;
+    }
+    canvas {
+      display: block;
+    }
+    header,
+    nav,
+    footer,
+    aside,
+    #map,
+    #touch,
+    #load {
+      position: fixed;
+    }
+    header {
+      top: 4%;
+      left: 4%;
+      font: italic 1000 clamp(22px, 3vw, 40px) Arial;
+      letter-spacing: -2px;
+      text-shadow: 0 2px 9px #17203588;
+    }
+    em {
+      color: #55ffdb;
+    }
+    small {
+      display: block;
+      font: 800 10px Arial;
+      letter-spacing: 2px;
+      margin-top: 4px;
+    }
+    nav {
+      right: 4%;
+      top: 4%;
+      display: flex;
+      gap: 7px;
+    }
+    button,
+    footer,
+    aside,
+    #map {
+      background: #0b172bd9;
+      border: 1px solid #ffffff42;
+      border-radius: 16px;
+      color: white;
+      box-shadow: 0 5px 18px #08142733;
+    }
+    button {
+      padding: 12px;
+      cursor: pointer;
+      font: bold 13px Arial;
+    }
+    button:active,
+    .on {
+      background: #54fbd1;
+      color: #092137;
+    }
+    footer,
+    #load {
+      left: 50%;
+      transform: translateX(-50%);
+      white-space: nowrap;
+      padding: 16px;
+      bottom: 5%;
+    }
+    #load {
+      bottom: 50%;
+      background: #122039;
+      border-radius: 15px;
+    }
+    kbd {
+      background: #ffffff29;
+      border-radius: 5px;
+      padding: 5px;
+      margin: 3px;
+    }
+    aside {
+      right: 4%;
+      bottom: 5%;
+      padding: 12px 20px;
+      text-align: right;
+    }
+    strong {
+      font: italic 900 52px Arial;
+      letter-spacing: -3px;
+    }
+    #gear {
+      color: #58ffdf;
+      margin-right: 18px;
+      font-size: 20px;
+    }
+    progress {
+      display: block;
+      width: 145px;
+      height: 6px;
+      accent-color: #55ffdb;
+    }
+    #map {
+      bottom: 5%;
+      left: 4%;
+      width: 148px;
+      border-radius: 50%;
+    }
+    #touch {
+      display: none;
+      bottom: 5%;
+      width: 100%;
+      justify-content: space-between;
+      padding: 0 3%;
+    }
+    #touch button {
+      width: clamp(58px, 10vw, 90px);
+      height: 68px;
+      font-size: 14px;
+      padding: 2px;
+    }
+    #touch .gas {
+      background: #55ffda;
+      color: #123;
+    }
+    #touch .gas.on {
+      background: white;
+    }
+    @media (pointer: coarse), (max-width: 1040px) {
+      footer {
+        display: none;
+      }
+      #touch {
+        display: flex;
+      }
+      #map {
+        bottom: calc(5% + 80px);
+        width: 88px;
+      }
+      aside {
+        bottom: calc(5% + 80px);
+        padding: 7px 12px;
+      }
+      strong {
+        font-size: 30px;
+      }
+      progress {
+        width: 100px;
+      }
+      nav button {
+        font-size: 11px;
+        padding: 10px;
+      }
+      small {
+        font-size: 8px;
+      }
+      header {
+        top: 4%;
+      }
+    }
+    #status {
+      position: fixed;
+      top: 15%;
+      left: 4%;
+      font-style: italic;
+      text-shadow: 0 1px 4px black;
+      white-space: pre;
+    }
+    #status:not(:empty) {
+      background: #101726ad;
+      border-left: 4px solid #51ffcb;
+      padding: 10px;
+    }
+    #touch button {
+      vertical-align: bottom;
+    }
+    aside {
+      border: none;
+      background: linear-gradient(120deg, #12203b33, #091328ce);
+    }
+    @media (max-width: 570px) {
+      nav {
+        top: 11%;
+        left: 4%;
+        right: auto;
+      }
+      #status {
+        top: 19%;
+      }
+    }
+    @media (max-height: 480px) {
+      #status {
+        top: 18%;
+        font-size: 10px;
+      }
+      #map {
+        width: 66px;
+      }
+      #touch button {
+        height: 55px;
+      }
+      aside,
+      #map {
+        bottom: calc(5% + 63px);
+      }
+    }
+    @media (pointer: coarse), (max-width: 1040px) {
+      #touch {
+        align-items: flex-end;
+        pointer-events: none;
+        bottom: 3%;
+        --wheel: min(42vh, 39vw, 200px);
+      }
+      #touch > * {
+        pointer-events: auto;
+      }
+      #wheel {
+        width: var(--wheel);
+        height: var(--wheel);
+        position: relative;
+        border-radius: 50%;
+        cursor: grab;
+        filter: drop-shadow(0 3px 6px #0006);
+      }
+      #wheel * {
+        pointer-events: none;
+      }
+      #rim {
+        width: 100%;
+        height: 100%;
+        display: block;
+      }
+      #degrees {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        transform: translate(-50%, -50%);
+        font: 700 clamp(10px, 1.6vw, 14px) Arial;
+        color: #65ffdf;
+        white-space: nowrap;
+      }
+      #map {
+        bottom: calc(5% + min(42vh, 39vw, 200px));
+        width: min(18vh, 20vw, 88px);
+      }
+      #touch button {
+        height: min(24vh, 96px);
+        border-radius: 18px;
+      }
+      aside {
+        bottom: calc(5% + min(24vh, 96px));
+      }
+    }
+    @media (max-height: 430px) {
+      #status {
+        left: 25%;
+        top: 16%;
+        padding: 6px;
+      }
+      #map {
+        width: 15vh;
+      }
+    }
+    #gear {
+      padding: 6px 10px;
+      font-size: 16px;
+      margin-right: 10px;
+      border-radius: 9px;
+    }
+    #gear::after {
+      content: " ⇄";
+      font-size: 12px;
+    }
+    #notice:not(:empty) {
+      position: fixed;
+      top: 29%;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #111e32e8;
+      padding: 10px;
+      border-radius: 10px;
+      text-align: center;
+    }
+    @media (max-width: 490px) {
+      nav {
+        gap: 3px;
+      }
+      nav button {
+        font-size: 10px;
+        padding: 9px 6px;
+      }
+    }
+    @media (min-width: 1041px) and (max-width: 1240px) {
+      footer {
+        font-size: 10px;
+        padding: 12px;
+      }
+    }
+    #start {
+      display: block;
+      cursor: pointer;
+      padding: 6px 8px;
+      background: #0b172bcc;
+      color: white;
+      border: 1px solid #ffffff55;
+      border-radius: 10px;
+      font: 600 12px Arial;
+      margin-top: 8px;
+    }
+    #start:disabled {
+      display: none;
+    }
+    @media (max-width: 570px) {
+      #start {
+        position: absolute;
+        top: -7px;
+        left: 110%;
+      }
+    }
+    @media (min-height: 431px) {
+      #status {
+        top: max(122px, 16%);
+      }
+    }
+    #drift {
+      position: fixed;
+      right: 4%;
+      top: 42%;
+      text-align: right;
+      pointer-events: none;
+      font-style: italic;
+      text-shadow: 0 2px 10px #000c;
+    }
+    #drift[hidden] {
+      display: none;
+    }
+    #drift b {
+      display: block;
+      font-size: clamp(22px, 3.4vw, 42px);
+      font-weight: 900;
+      letter-spacing: 1px;
+      color: #fff;
+    }
+    #drift em {
+      font-weight: 800;
+      font-size: clamp(14px, 2vw, 22px);
+      color: #5ff8df;
+      margin-left: 6px;
+    }
+    #drift small {
+      display: block;
+      font: 700 11px Arial;
+      letter-spacing: 1px;
+      color: #ffd88a;
+      opacity: 0.92;
+    }
+    #drift.bank b {
+      color: #ffd24a;
+    }
+    #drift.bank em {
+      color: #ffd24a;
+    }
+    @media (max-height: 480px) {
+      #drift {
+        top: 38%;
+      }
+    }
+  </style>
+  <canvas id="guides"></canvas>
+  <div id="rearLabel">REAR VIEW</div>
+  <div id="signals">
+    <button id="leftSignal" aria-label="Left signal" title="Left signal (Q)">
+      ←
+    </button>
+    <button id="rear" title="Toggle rear camera (B)">Rear · B</button>
+    <button id="rightSignal" aria-label="Right signal" title="Right signal (E)">
+      →
+    </button>
+  </div>
+  <section hidden id="cameraSettings">
+    <button id="closePanel" aria-label="Close settings">×</button>
+    <h3>Camera &amp; HUD</h3>
+    <label
+      >Driver field of view <output id="driverFovValue"></output
+      ><input type="range" min="48" max="95" value="68" id="driverFov"
+    /></label>
+    <label
+      >Chase field of view <output id="chaseFovValue"></output
+      ><input type="range" min="42" max="85" value="55" id="chaseFov"
+    /></label>
+    <label
+      >HUD opacity <output id="opacityValue"></output
+      ><input type="range" min="25" max="100" value="76" id="opacity"
+    /></label>
+    <label
+      ><input type="checkbox" id="automatic" checked /> Rear camera in
+      reverse</label
+    >
+    <label
+      ><input type="checkbox" id="sensorSound" checked /> Parking sensor
+      beeps</label
+    >
+    <label
+      ><input type="checkbox" id="sound" checked /> Engine and tire
+      audio</label
+    ><button id="motion">Dynamic</button>
+  </section>
+  <div id="notice"></div>
+  <div id="range" hidden></div>
+  <button id="retry" hidden>Restart</button>
+  <button id="rewind" hidden>Rewind</button>
+  <header>
+    OUT<em>RUN</em><small>SUNSET BAY</small
+    ><select
+      id="start"
+      aria-label="Starting location"
+      title="Choose a starting location"
+    >
+      <option>Marina</option>
+      <option>Pine Ridge</option>
+      <option>Practice Lot</option>
+      <option>Reverse Bay</option>
+      <option>Parallel Parking</option>
+      <option>Intersection</option>
+      <option>Pine Ridge Pass</option>
+      <option>Harbor Beach</option>
+      <option>Airfield</option>
+      <option>Pine Ridge Summit</option>
+      <option>Highland Loop</option>
+    </select>
+  </header>
+  <div id="status"></div>
+  <div id="drift" hidden>
+    <b id="driftChain"></b><em id="driftMult"></em>
+    <small id="driftTotal"></small>
+  </div>
+  <nav>
+    <button id="run">Time trial</button><button id="cam">Chase · C</button
+    ><button
+      id="hudBtn"
+      title="Camera and HUD settings"
+      aria-label="Camera settings"
+      aria-expanded="false"
+    >
+      ⚙</button
+    ><button id="reset">Reset · R</button><button id="pause">Ⅱ</button>
+  </nav>
+  <canvas id="map" width="300" height="300"></canvas>
+  <aside>
+    <button
+      id="gear"
+      title="Switch Drive / Reverse (G)"
+      aria-label="Switch Drive or Reverse"
+    >
+      D</button
+    ><strong id="speed">0</strong> km/h<progress value="0" max="160"></progress>
+    <div id="best">Best --</div>
+  </aside>
+  <footer>
+    <kbd>W</kbd> Gas　<kbd>A</kbd><kbd>D</kbd> Steer　<kbd>S</kbd> Brake
+    <kbd>G</kbd> D/R　<kbd>Space</kbd> Handbrake　Drag to look　<kbd>F</kbd>
+    Center
+  </footer>
+  <div id="touch">
+    <div id="wheel" aria-label="Steering wheel">
+      <svg viewBox="-100 -100 200 200" id="rim">
+        <defs>
+          <linearGradient id="trim" x2="0" y2="1">
+            <stop stop-color="#ccd6dc" />
+            <stop offset=".52" stop-color="#5b6675" />
+            <stop offset="1" stop-color="#bccad2" />
+          </linearGradient>
+        </defs>
+        <circle r="86" fill="none" stroke="#060912" stroke-width="24" />
+        <circle r="86" fill="none" stroke="#2b3241" stroke-width="17" />
+        <circle r="92" fill="none" stroke="#737985" stroke-width="1.6" />
+        <path
+          d="M-88 -12H88V10L31 23L12 86H-12L-31 23L-88 10Z"
+          fill="url(#trim)"
+          stroke="#111725"
+          stroke-width="4"
+        />
+        <path d="M-85 -10H85V4L16 15L6 78H-6L-16 15L-85 4Z" fill="#121826" />
+        <circle r="35" fill="#0c121d" stroke="#566074" stroke-width="3" />
+        <path d="M0 -97V-75" stroke="#54ffcf" stroke-width="10" /></svg
+      ><output id="degrees">0°</output>
+    </div>
+    <div>
+      <button data-k="KeyS">BRAKE</button>
+      <button class="gas" data-k="KeyW">GAS</button>
+    </div>
+  </div>
+  <div id="load">Loading Sunset Bay…</div>
+  <script type="module" src="/main.ts"></script>
+</html>

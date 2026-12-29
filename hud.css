@@ -1,0 +1,439 @@
+/* The vehicle view remains visible through the driving controls. */
+:root {
+  --hud: 0.76;
+}
+header,
+nav,
+footer,
+aside,
+#map,
+#touch,
+#status,
+#signals,
+#rearLabel {
+  opacity: var(--hud);
+  text-shadow: 0 1px 4px #000;
+  z-index: 3;
+}
+button,
+footer,
+#map,
+aside,
+#start,
+#status:not(:empty) {
+  background: #09162778;
+  box-shadow: 0 1px 5px #07112238;
+  border: 1px solid #ffffff50;
+}
+aside {
+  background: linear-gradient(110deg, transparent, #08132377);
+}
+button:hover,
+button:focus-visible,
+#cameraSettings button {
+  background: #13243eef;
+}
+#touch .gas {
+  background: #38e8bd99;
+  color: white;
+  text-shadow: 0 1px 3px #222;
+}
+#touch .gas.on {
+  background: #5dffd4;
+  color: #06211d;
+}
+#guides {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+body.backing > canvas:first-child {
+  transform: scaleX(-1);
+}
+body:not(.backing) #guides,
+body:not(.backing) #rearLabel {
+  display: none;
+}
+#rearLabel {
+  position: fixed;
+  left: 50%;
+  top: 5%;
+  transform: translateX(-50%);
+  color: white;
+  font-size: 12px;
+  letter-spacing: 2px;
+  white-space: nowrap;
+}
+.cabin #rearLabel {
+  top: 24%;
+}
+#signals {
+  position: fixed;
+  bottom: 16%;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+#signals button {
+  font: bold 20px Arial;
+  line-height: 1;
+  padding: 10px 15px;
+}
+#signals button#rear {
+  font-size: 12px;
+  min-height: 42px;
+}
+#signals button[aria-pressed="true"] {
+  border-color: #5fffd6;
+  background: #06392caa;
+}
+#signals button.flash {
+  background: #5fffd6;
+  color: #032c28;
+  box-shadow: 0 0 14px #48ffb6aa;
+}
+#cameraSettings {
+  position: fixed;
+  z-index: 10;
+  right: 3%;
+  top: 13%;
+  border-radius: 18px;
+  color: white;
+  background: #0c172cf2;
+  padding: 18px;
+  width: min(305px, 94vw);
+  border: 1px solid #ffffff35;
+  max-height: 82vh;
+  overflow: auto;
+  touch-action: pan-y;
+}
+#cameraSettings label {
+  display: block;
+  margin: 12px 0;
+}
+#cameraSettings input[type="range"] {
+  width: 100%;
+  accent-color: #5fffd6;
+  display: block;
+  margin: 9px 0;
+}
+#cameraSettings output {
+  float: right;
+  color: #68ffdc;
+}
+#cameraSettings button {
+  padding: 8px 12px;
+}
+#cameraSettings #closePanel {
+  float: right;
+}
+#cameraSettings h3 {
+  margin: 6px 0 17px;
+}
+#cameraSettings input[type="checkbox"] {
+  accent-color: #54ffd7;
+}
+#notice {
+  z-index: 6;
+}
+nav {
+  right: 2%;
+  gap: 5px;
+}
+nav button {
+  padding: 10px;
+}
+#hudBtn {
+  font-size: 17px;
+}
+#cam {
+  min-width: 82px;
+}
+header {
+  left: 2.5%;
+}
+#signals,
+nav {
+  white-space: nowrap;
+}
+#load {
+  z-index: 6;
+}
+@media (pointer: coarse), (max-width: 1040px) {
+  #signals {
+    bottom: 4%;
+    gap: 5px;
+  }
+  #signals button {
+    padding: 10px 13px;
+  }
+  .cabin #map,
+  .backing #map {
+    display: none;
+  }
+  nav button {
+    font-size: 11px;
+    padding: 8px;
+  }
+  #cam {
+    min-width: 68px;
+  }
+  .cabin #status {
+    left: 50%;
+    top: 24%;
+    transform: translateX(-50%);
+    font-size: 10px;
+    padding: 5px;
+  }
+  .cabin.backing #status {
+    top: 31%;
+  }
+}
+@media (max-width: 900px) {
+  .cabin nav #run {
+    display: none;
+  }
+  .cabin #start {
+    margin-top: 5px;
+  }
+}
+@media (max-width: 700px) {
+  nav button {
+    padding: 7px 5px;
+  }
+  .cabin #reset {
+    display: none;
+  }
+  #signals button {
+    padding: 9px;
+  }
+  #rear {
+    padding: 6px !important;
+  }
+}
+@media (max-width: 599px) {
+  nav {
+    left: 2%;
+    right: auto;
+    top: 9%;
+  }
+  #signals {
+    bottom: calc(5% + min(42vh, 39vw, 200px));
+    left: 25%;
+  }
+  .cabin #status {
+    top: 25%;
+  }
+  .cabin.backing #status {
+    top: 29%;
+  }
+  .cabin #rearLabel {
+    top: 23%;
+  }
+  #map {
+    bottom: calc(6% + min(42vh, 39vw, 200px) + 48px);
+  }
+  .cabin nav #run,
+  .cabin nav #reset {
+    display: block;
+  }
+  #cameraSettings {
+    top: 16%;
+  }
+}
+@media (min-width: 1041px) and (max-height: 640px) {
+  #signals {
+    bottom: 20%;
+  }
+}
+#range,
+#retry,
+#rewind {
+  position: fixed;
+  z-index: 4;
+  color: white;
+  background: #101c2ddd;
+  font-size: 13px;
+  border-radius: 12px;
+  padding: 8px 13px;
+}
+#range {
+  left: 50%;
+  top: 64%;
+  transform: translateX(-50%);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+  border: 1px solid currentColor;
+  white-space: nowrap;
+}
+#range[data-level="red"] {
+  color: #ff9b8f;
+}
+#range[data-level="amber"] {
+  color: #ffe086;
+}
+#range[data-level="green"] {
+  color: #7dffda;
+}
+#retry {
+  right: 2.5%;
+  top: 14%;
+  font-size: 11px;
+}
+#rewind {
+  right: 2.5%;
+  top: 19%;
+  font-size: 11px;
+}
+#best {
+  margin-top: 6px;
+  font: 700 11px Arial;
+  color: #a9f7e4;
+  letter-spacing: 0.5px;
+}
+@media (max-height: 500px) {
+  #retry {
+    top: 15%;
+    padding: 6px 10px;
+  }
+  #rewind {
+    top: 24%;
+    padding: 6px 10px;
+  }
+  #range {
+    top: 68%;
+    padding: 5px 9px;
+    font-size: 11px;
+  }
+  body:not(.cabin) #status {
+    left: 50%;
+    transform: translateX(-50%);
+    top: 22%;
+    font-size: 10px;
+    padding: 6px;
+  }
+}
+@media (max-width: 599px) {
+  #retry {
+    top: 17%;
+    right: 3%;
+  }
+  #rewind {
+    top: 23%;
+    right: 3%;
+  }
+  #range {
+    top: 62%;
+  }
+  #status {
+    font-size: 10px;
+    white-space: normal;
+    min-width: 46%;
+    text-align: center;
+  }
+}
+.junction #status:not(:empty) {
+  opacity: 1;
+  background: #0c1c32e8;
+  color: white;
+  font-style: normal;
+  font-weight: 600;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  line-height: 1.35;
+  box-shadow: 0 2px 7px #0c152438;
+  padding: 8px 12px;
+  white-space: nowrap;
+}
+.junction #status:before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--light);
+  box-shadow: 0 0 7px var(--light);
+}
+.junction [data-signal="red"] {
+  --light: #ff564b;
+}
+.junction [data-signal="amber"] {
+  --light: #ffc637;
+}
+.junction [data-signal="green"],
+.junction [data-signal="clear"] {
+  --light: #64ffae;
+}
+@media (max-height: 500px) {
+  .junction #status:not(:empty) {
+    top: 19%;
+    font-size: 11px;
+    padding: 6px 10px;
+  }
+}
+@media (max-width: 599px) {
+  .junction #status:not(:empty) {
+    top: 25%;
+    font-size: 11px;
+    white-space: normal;
+    width: 58%;
+  }
+}
+@media (min-width: 1041px) {
+  .junction #status:not(:empty) {
+    top: max(153px, 20%);
+    left: 2.5%;
+  }
+}
+@media (min-width: 1041px) and (max-height: 590px) {
+  .junction #status:not(:empty) {
+    top: 18%;
+    left: 50%;
+    transform: translateX(-50%);
+  }
+}
+
+#map {
+  cursor: pointer;
+  pointer-events: auto;
+}
+.cabin #map,
+.backing #map {
+  display: block;
+  width: min(14vh, 78px);
+}
+#atlas {
+  padding: 12px 16px;
+  border: 1px solid #698e9a;
+  border-radius: 18px;
+  background: #091b29;
+  color: white;
+  max-height: 96dvh;
+}
+#atlas::backdrop {
+  background: #04101bba;
+}
+#atlas canvas {
+  width: min(84vw, 52dvh);
+  border-radius: 10px;
+  margin: 9px auto;
+}
+#atlas div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font: 700 12px Arial;
+}
+#atlas span {
+  color: #52ffce;
+}
+#atlas b {
+  color: #ffb961;
+}
+#atlas button {
+  padding: 7px 12px;
+}

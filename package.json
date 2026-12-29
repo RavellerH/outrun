@@ -1,0 +1,25 @@
+{
+  "name": "outrun",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "node wheel.test.mjs && node handling.test.mjs && node drift.test.mjs && node parking.test.mjs && node traffic.test.mjs && node edge.test.mjs && node route.test.mjs",
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "start": "node serve.cjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "@dimforge/rapier3d-compat": "^0.21.0",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.188.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  }
+}

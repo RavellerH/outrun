@@ -10,7 +10,7 @@ export function createMirrors(mobile: boolean) {
     const ratio = side ? 1.92 : 4.05;
     const width = side ? (mobile ? 192 : 320) : mobile ? 320 : 480;
     const target = new T.WebGLRenderTarget(width, Math.round(width / ratio));
-    const lens = new T.PerspectiveCamera(side ? 34 : 18, ratio, 0.08, 950);
+    const lens = new T.PerspectiveCamera(side ? 34 : 18, ratio, 0.08, 255);
     const material = new T.ShaderMaterial({
       uniforms: {
         feed: { value: target.texture },
@@ -67,7 +67,7 @@ export function createMirrors(mobile: boolean) {
       invalid = false;
       if (
         !refresh &&
-        t - stamp < (moving ? (quality < 0.8 ? 30 : mobile ? 15 : 14) : 280)
+        t - stamp < (moving ? (quality < 0.8 ? 56 : mobile ? 33 : 23) : 280)
       )
         return;
       stamp = t;

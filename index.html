@@ -390,6 +390,41 @@
   </div>
   <section hidden id="cameraSettings">
     <button id="closePanel" aria-label="Close settings">×</button>
+    <h3>Drive settings</h3>
+    <div id="conditions"></div>
+    <div id="climateModes">
+      <label
+        >Time · T<select aria-label="Time" id="period">
+          <option>Cycle</option>
+          <option>Night</option>
+          <option>Sunset</option>
+          <option>Day</option>
+        </select></label
+      >
+      <label
+        >Weather · H<select aria-label="Weather" id="weather">
+          <option>Dynamic</option>
+          <option>Rain</option>
+          <option>Cloudy</option>
+          <option>Clear</option>
+        </select></label
+      >
+      <label
+        >Lights · L<select aria-label="Headlights" id="lights">
+          <option>Auto</option>
+          <option>On</option>
+          <option>Off</option>
+        </select></label
+      >
+      <label
+        >Wipers · V<select aria-label="Wipers" id="wipers">
+          <option>Auto</option>
+          <option>Slow</option>
+          <option>Fast</option>
+          <option>Off</option>
+        </select></label
+      >
+    </div>
     <h3>Camera &amp; HUD</h3>
     <label
       >Driver field of view <output id="driverFovValue"></output
@@ -412,10 +447,10 @@
       beeps</label
     >
     <label
-      ><input type="checkbox" id="sound" checked /> Engine and tire
-      audio</label
+      ><input type="checkbox" id="sound" checked /> Engine and tire audio</label
     ><button id="motion">Dynamic</button>
   </section>
+  <div id="weatherTip"></div>
   <div id="notice"></div>
   <div id="range" hidden></div>
   <button id="retry" hidden>Restart</button>
@@ -449,7 +484,7 @@
     <button id="run">Time trial</button><button id="cam">Chase · C</button
     ><button
       id="hudBtn"
-      title="Camera and HUD settings"
+      title="Weather, lights, camera and HUD"
       aria-label="Camera settings"
       aria-expanded="false"
     >

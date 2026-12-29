@@ -20,6 +20,7 @@ const terrainURL =
     ),
   );
 const { openworld } = await load("openworld.ts");
+const { network } = await load("gps.ts");
 const { EdgeSlide } = await load("edge.ts");
 globalThis.document = {
   createElement: () => ({
@@ -36,6 +37,37 @@ for (const mobile of [true, false]) {
     (x, z) => wall(x, z, 0.6, 0.6),
     mobile,
   );
+  const kinds = Array(6).fill(0);
+  for (const item of map.sceneryItems) {
+    kinds[item.kind]++;
+    assert.ok(
+      Number.isFinite(item.x + item.z + item.h + item.yaw) && item.h > 0,
+    );
+    if (item.z < -440) assert.ok(!map.onRoad(item.x, item.z));
+  }
+  assert.ok(kinds.every((n) => n > 0));
+  console.log("Scenery placements", kinds);
+  const graph = network(map.routes);
+  for (const [x, z] of [
+    [93, -1310],
+    [0, -999],
+    [0, 1059],
+    [865, 33],
+    [-197, -610],
+    [0, 239],
+  ]) {
+    const goal = graph.target({ x, z });
+    assert.ok(Math.hypot(goal.x - x, goal.z - z) < 3);
+    for (const n of graph.nodes) {
+      assert.ok(Number.isFinite(n.distance));
+      if (n !== goal) assert.ok(n.next.distance < n.distance);
+    }
+  }
+  const summit = graph.target({ x: 0, z: -999 });
+  assert.ok(graph.nearest({ x: -101, z: 113 }).distance > 1100);
+  assert.ok(graph.nearest({ x: 0, z: -975 }).distance < 30);
+  assert.equal(summit.distance, 0);
+  console.log("GPS connected", graph.nodes.length, "nodes");
   const edge = new EdgeSlide();
   function check(x, z) {
     assert.ok(map.onRoad(x, z), "pavement gap at " + x + "," + z);

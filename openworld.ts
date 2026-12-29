@@ -34,6 +34,7 @@ export function openworld(
   wall: WallFn,
   palm: (x: number, z: number) => void,
   mobile: boolean,
+  meadow?: T.Texture,
 ) {
   const paves: Pave[] = [];
   let seed = 1337;
@@ -154,7 +155,7 @@ export function openworld(
       [0, -981],
     ].map(([x, z]) => new T.Vector3(x, 0, z)),
   );
-  const ground = highlands(scene, mobile);
+  const ground = highlands(scene, mobile, meadow);
   const routes: { points: T.Vector3[]; dirt: boolean }[] = [];
   function route(path: T.CatmullRomCurve3, dirt = false) {
     const n = Math.ceil(path.getLength() / 6);
@@ -185,10 +186,14 @@ export function openworld(
       ground.stroke();
     }
     if (dirt) {
-      stripe(10, "#987951");
-      stripe(8, "#bc9364");
-      stripe(4, "#a37c52");
-      stripe(2.4, "#ba9466");
+      stripe(10, "#927149");
+      stripe(9, "#ad7856");
+      stripe(7.7, "#be8a62");
+      for (const width of [7, 5.6, 3.1, 1.9]) {
+        stripe(width, "#905c41");
+        stripe(width - 0.46, "#b78059");
+      }
+      stripe(1.3, "#b88c62", [7, 3, 2, 6]);
     } else {
       stripe(17, "#988f79");
       stripe(15, "#424650");
@@ -511,9 +516,55 @@ export function openworld(
     new T.CylinderGeometry(0.16, 0.3, 2.4, 6).translate(0, 1.2, 0),
     0x5c4636,
   );
-  tint(new T.ConeGeometry(2.0, 3.4, 7).translate(0, 2.9, 0), 0x1f4a33);
-  tint(new T.ConeGeometry(1.5, 3.0, 7).translate(0, 4.7, 0), 0x24583c);
-  tint(new T.ConeGeometry(0.95, 2.5, 7).translate(0, 6.5, 0), 0x2c6a48);
+  // Crossed, alpha-tested boughs provide fine silhouettes at low triangle cost.
+  const foliage = document.createElement("canvas");
+  foliage.width = 384;
+  foliage.height = 640;
+  const needles = foliage.getContext("2d")!;
+  let state = 275;
+  const sample = () => (state = (state * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 105; i++) {
+    const t = i / 105,
+      y = 563 - 547 * t;
+    const direction = i % 2 ? 1 : -1;
+    const length = (1 - t * 0.93) * 165 * (0.48 + 0.62 * sample());
+    const slope = 0.08 + 0.44 * sample() - 0.24 * t;
+    needles.strokeStyle = "#473a27";
+    needles.lineWidth = 2;
+    needles.beginPath();
+    needles.moveTo(192, y);
+    needles.lineTo(192 + direction * length, y + length * slope);
+    needles.stroke();
+    for (let j = 0; j < 42; j++) {
+      const u = sample(),
+        x = 192 + direction * length * u,
+        v = y + length * slope * u;
+      const size = (1.1 - t * 0.58) * (1 - 0.55 * u) * (12 + sample() * 41);
+      needles.fillStyle = [
+        "#233a26",
+        "#324b27",
+        "#40572a",
+        "#526f36",
+        "#698641",
+      ][Math.min(4, Math.floor(sample() * 2.6 + t + u))];
+      needles.beginPath();
+      needles.moveTo(x - direction * 6, v + 3);
+      needles.lineTo(x + direction * size * 0.55, v + size * (sample() - 0.25));
+      needles.lineTo(x + direction * size, v - size * sample() * 0.84);
+      needles.lineTo(x + direction * size * 0.43, v - size * 0.42);
+      needles.lineTo(x, v - 3);
+      needles.fill();
+    }
+  }
+  const branches = new T.CanvasTexture(foliage);
+  branches.colorSpace = T.SRGBColorSpace;
+  const panels = mergeGeometries(
+    [0, 1, 2].map((k) =>
+      new T.PlaneGeometry(5.7, 8.4)
+        .translate(0, 4.91, 0)
+        .rotateY((k * Math.PI) / 3),
+    ),
+  )!;
   const pineGeo = mergeGeometries(pineParts)!;
   const spots: { x: number; z: number; s: number; r: number }[] = [];
   const addPine = (x: number, z: number) => {
@@ -536,30 +587,269 @@ export function openworld(
       }
     }
   }
-  const target = mobile ? 290 : 610;
+  // Scatter groves on both sides of the mountain roads.
+  for (const route of routes)
+    for (let i = 2; i < route.points.length; i += mobile ? 5 : 3) {
+      const p = route.points[i],
+        q = route.points[i - 1],
+        d = p.distanceTo(q);
+      const offset = (rand() > 0.5 ? 1 : -1) * (12 + rand() * 14);
+      addPine(
+        p.x + (offset * (p.z - q.z)) / d,
+        p.z - (offset * (p.x - q.x)) / d,
+      );
+    }
+  const target = mobile ? 450 : 880;
   for (let i = 0; i < 1600 && spots.length < target; i++)
     addPine(-630 + rand() * 1260, -1430 + rand() * 1070);
+  const sceneryItems: {
+    kind: number;
+    x: number;
+    z: number;
+    h: number;
+    yaw: number;
+    tint: number;
+    y: number;
+  }[] = [];
+  function detail(
+    kind: number,
+    x: number,
+    z: number,
+    h: number,
+    yaw: number,
+    tint = 0xffffff,
+    y = 0,
+  ) {
+    sceneryItems.push({ kind, x, z, h, yaw, tint, y });
+  }
+  // Soft contact shade is part of the static ground texture, never drawn per frame.
+  function shade(x: number, z: number, w: number, d: number, alpha: number) {
+    ground.save();
+    ground.translate(x, z);
+    ground.rotate(-0.345);
+    for (let i = 0; i < 3; i++) {
+      ground.fillStyle = "rgba(17,32,43," + alpha + ")";
+      ground.beginPath();
+      ground.ellipse(
+        0,
+        0,
+        w * (1 - i * 0.22),
+        d * (1 - i * 0.2),
+        0,
+        0,
+        Math.PI * 2,
+      );
+      ground.fill();
+    }
+    ground.restore();
+  }
+  function treeShadow(x: number, z: number, s: number) {
+    shade(x, z, 1.9 * s, 1.7 * s, 0.16);
+    ground.save();
+    ground.translate(x, z);
+    ground.rotate(-0.345);
+    ground.scale(s, s);
+    for (let layer = 0; layer < 3; layer++) {
+      ground.fillStyle = ["#24354722", "#16283d38", "#15263c46"][layer];
+      ground.beginPath();
+      ground.moveTo(0, 0);
+      for (const side of [1, -1]) {
+        for (let j = 0; j <= 12; j++) {
+          const k = side === 1 ? j : 12 - j;
+          const width =
+            (2.8 - 0.16 * k) * (1 - layer * 0.13) * (k % 2 ? 0.71 : 1);
+          ground.lineTo(side * width, 3 + k * 1.04);
+        }
+        if (side === 1) ground.lineTo(0, 17);
+      }
+      ground.closePath();
+      ground.fill();
+    }
+    ground.restore();
+  }
+  const grassColors = [0xd4df94, 0xaccb75, 0xffecac, 0xafd386];
+  function tuft(x: number, z: number, y = 0) {
+    detail(
+      0,
+      x,
+      z,
+      0.15 + rand() * 0.25,
+      rand() * 6.28,
+      grassColors[Math.floor(rand() * 4)],
+      y - 0.034,
+    );
+  }
+  for (const { points, dirt } of routes) {
+    for (let i = 1; i < points.length; i++) {
+      const p = points[i],
+        a = points[i - 1],
+        d = p.distanceTo(a);
+      const nx = (p.z - a.z) / d,
+        nz = (a.x - p.x) / d;
+      for (const sign of [-1, 1]) {
+        const verge = dirt ? 5.1 : 8.7;
+        const offset = sign * (verge + rand() * 1.7);
+        const x = p.x + nx * offset,
+          z = p.z + nz * offset;
+        if (near(x, z, 0.3)) continue;
+        for (let k = 0; k < (mobile ? 8 : 16); k++) {
+          const along = (rand() - 0.5) * 5.8,
+            across = rand() * 2.8 * sign;
+          const gx = x + nz * along + nx * across,
+            gz = z - nx * along + nz * across;
+          if (!near(gx, gz, 0.1)) tuft(gx, gz);
+        }
+        if (rand() < 0.26) {
+          detail(4, x, z, 0.48 + rand() * 0.92, rand() * 6.28, 0x9eb379, -0.1);
+          shade(x, z, 0.94, 1.45, 0.14);
+        }
+        const outer = sign * (verge + 3 + rand() * 11),
+          rx = p.x + nx * outer,
+          rz = p.z + nz * outer;
+        if (near(rx, rz, 3.7) || (Math.abs(rz + 997) < 23 && Math.abs(rx) < 48))
+          continue;
+        if (rand() < 0.17) {
+          const h = 0.7 + rand() * 2.5;
+          detail(1, rx, rz, h, rand() * 6.28, 0xe2dbc8, -h * 0.29);
+          shade(rx + 0.27 * h, rz + 0.55 * h, h * 1.1, h * 1.55, 0.19);
+          if (h > 1.5) wall(rx, rz, h * 0.87, h * 0.87);
+        } else if (rand() < 0.22) {
+          const h = 6 + rand() * 8;
+          detail(3, rx, rz, h, rand() * 6.28, 0x52572a, -0.18);
+          wall(rx, rz, 0.56, 0.56);
+          treeShadow(rx, rz, h / 8.4);
+        }
+        if (!dirt && i % 36 === 18 && sign === 1 && !near(x, z, 1.05)) {
+          detail(5, x, z, 2.45, Math.atan2(nz, -nx), 0xfff6e9, -0.06);
+          shade(x + 0.6, z + 1.6, 0.35, 2.2, 0.16);
+        }
+      }
+    }
+  }
+  for (const side of [-1, 1]) {
+    for (let z = -192; z < 194; z += 3.1) {
+      if (
+        Math.abs(z - 150 * Math.round(z / 150)) < 14 ||
+        (side > 0 && Math.abs(z - 75) < 14)
+      )
+        continue;
+      detail(
+        4,
+        side * 84.3,
+        z,
+        0.64 + rand() * 0.41,
+        rand() * 6.28,
+        0x8dad64,
+        -0.08,
+      );
+      for (let k = 0; k < 4; k++)
+        tuft(side * (84 + rand() * 1.5), z + rand() * 2);
+    }
+    for (let z = 366; z < 804; z += 2.7) {
+      const x = side * (11.4 + rand() * 1.3);
+      if (rand() < 0.55)
+        detail(4, x, z, 0.85 + rand() * 0.55, rand() * 6, 0xb1bc69, -0.14);
+      for (let k = 0; k < 4; k++) tuft(x + rand(), z + rand() * 2);
+    }
+    for (let i = 0; i < 35; i++) {
+      const x = side * (24 + i * 11.2);
+      detail(
+        1,
+        x,
+        934 + rand() * 6,
+        0.8 + rand() * 2.6,
+        rand() * 6,
+        0xffeace,
+        -0.46,
+      );
+    }
+  }
+  for (const x of [131, 305, 406, 599]) {
+    for (let k = 0; k < 7; k++) detail(2, x + k * 1.72, 63, 0.9, 0, 0xf9f4e9);
+    wall(x + 5.16, 63, 12, 0.62);
+  }
+  for (let z = -300; z < 810; z += 3.5) {
+    if (Math.abs(z - 75) < 64) continue;
+    for (const s of [-1, 1]) {
+      const x = 202 + s * (8.2 + rand() * 1.7);
+      for (let k = 0; k < 4; k++) tuft(x + rand(), z + rand() * 2);
+      if (rand() < 0.08) detail(4, x, z, 1.1, rand() * 6, 0xacba75, -0.1);
+    }
+  }
   const pines = new T.InstancedMesh(
     pineGeo,
     new T.MeshLambertMaterial({ vertexColors: true }),
     spots.length,
   );
+  const groves = sceneryItems.filter((p) => p.kind === 3);
+  const leaves = new T.InstancedMesh(
+    panels,
+    new T.MeshLambertMaterial({
+      map: branches,
+      alphaTest: 0.38,
+      side: T.DoubleSide,
+    }),
+    spots.length + groves.length,
+  );
   const dummy = new T.Object3D();
   spots.forEach((p, i) => {
+    treeShadow(p.x, p.z, p.s);
     dummy.position.set(p.x, elevation(p.x, p.z), p.z);
     dummy.rotation.set(0, p.r, 0);
     dummy.scale.setScalar(p.s);
     dummy.updateMatrix();
     pines.setMatrixAt(i, dummy.matrix);
+    leaves.setMatrixAt(i, dummy.matrix);
+    leaves.setColorAt(
+      i,
+      new T.Color([0xf4ffdc, 0xb3d1ba, 0xffedbd, 0xe3eac2][i % 4]),
+    );
   });
   pines.castShadow = pines.receiveShadow = true;
-  scene.add(pines);
+  groves.forEach((p, i) => {
+    dummy.position.set(p.x, elevation(p.x, p.z) - 0.24, p.z);
+    dummy.rotation.set(0, p.yaw, 0);
+    dummy.scale.set(p.h / 7.7, p.h / 8.15, p.h / 7.7);
+    dummy.updateMatrix();
+    leaves.setMatrixAt(i + spots.length, dummy.matrix);
+    leaves.setColorAt(i + spots.length, new T.Color(0xc2d7bd));
+  });
+  pines.name = leaves.name = "forest";
+  scene.add(pines, leaves);
+  // Folded foothills at the outer edge of the northern valley.
+  const ranges = new T.PlaneGeometry(4200, 1, mobile ? 210 : 340, 22);
+  const rp = ranges.attributes.position,
+    tones = [];
+  for (let i = 0; i < rp.count; i++) {
+    const x = rp.getX(i),
+      t = rp.getY(i) + 0.5;
+    const crest =
+      187 +
+      40 * Math.cos(x * 0.012) +
+      15 * Math.cos(x * 0.037) +
+      7 * Math.sin(x * 0.097);
+    const folds =
+      Math.sin(x * 0.041 + t * 4) + 0.55 * Math.sin(x * 0.081 - t * 3);
+    const h = -10 + t * crest + folds * t * 6;
+    rp.setXYZ(i, x, h, -1452 - 294 * t - 10 * folds * t);
+    const c = new T.Color(0x425347)
+      .lerp(new T.Color(0x67677a), t)
+      .lerp(
+        new T.Color(0xfff6ec),
+        T.MathUtils.smoothstep(h + 14 * folds, 191, 222),
+      );
+    tones.push(c.r, c.g, c.b);
+  }
+  ranges.setAttribute("color", new T.Float32BufferAttribute(tones, 3));
+  ranges.computeVertexNormals();
+  scene.add(
+    new T.Mesh(
+      ranges,
+      new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }),
+    ),
+  );
   // Distant ridges and islands.
   const peaks: [number, number, number, number, number][] = [
-    [-170, -1290, 240, 210, 0x7b8aa0],
-    [110, -1360, 280, 260, 0x74839a],
-    [320, -1230, 190, 170, 0x8291a6],
-    [-360, -1190, 180, 150, 0x7f8ea4],
     [1280, -40, 170, 110, 0x5c6c85],
     [1350, 180, 150, 90, 0x62718a],
     [150, 1290, 220, 90, 0x567f78],
@@ -617,5 +907,5 @@ export function openworld(
       ctx.stroke();
     }
   }
-  return { onRoad, onSurface, spawns, drawMap };
+  return { onRoad, onSurface, spawns, drawMap, routes, sceneryItems };
 }

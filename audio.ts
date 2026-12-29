@@ -13,7 +13,11 @@ export function createAudio() {
   let rumbleGain: GainNode | undefined;
   const gearTops = [9, 17, 25, 32, 38, 44];
   function noiseBuffer(context: AudioContext) {
-    const buffer = context.createBuffer(1, context.sampleRate * 2, context.sampleRate);
+    const buffer = context.createBuffer(
+      1,
+      context.sampleRate * 2,
+      context.sampleRate,
+    );
     const data = buffer.getChannelData(0);
     let last = 0;
     for (let i = 0; i < data.length; i++) {
@@ -25,7 +29,9 @@ export function createAudio() {
   }
   function build() {
     const Context =
-      window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext?: typeof AudioContext })
+        .webkitAudioContext;
     if (!Context) return;
     ctx = new Context();
     master = ctx.createGain();
@@ -72,7 +78,11 @@ export function createAudio() {
     squealTrim.gain.value = 2.2;
     squealGain = ctx.createGain();
     squealGain.gain.value = 0;
-    squeal.connect(squealFilter).connect(squealTrim).connect(squealGain).connect(master);
+    squeal
+      .connect(squealFilter)
+      .connect(squealTrim)
+      .connect(squealGain)
+      .connect(master);
     squeal.start();
     const rumble = ctx.createBufferSource();
     rumble.buffer = noiseBuffer(ctx);
@@ -84,7 +94,11 @@ export function createAudio() {
     rumbleTrim.gain.value = 1.8;
     rumbleGain = ctx.createGain();
     rumbleGain.gain.value = 0;
-    rumble.connect(rumbleFilter).connect(rumbleTrim).connect(rumbleGain).connect(master);
+    rumble
+      .connect(rumbleFilter)
+      .connect(rumbleTrim)
+      .connect(rumbleGain)
+      .connect(master);
     rumble.start();
   }
   function set(param: AudioParam, value: number, time = 0.04) {
@@ -106,6 +120,8 @@ export function createAudio() {
         drift: number;
         slide: number;
         loose: boolean;
+        rain: number;
+        wet: number;
         racing: boolean;
         paused: boolean;
       },
@@ -127,9 +143,31 @@ export function createAudio() {
       set(sub!.frequency, target * 0.5, 0.05);
       set(engineFilter!.frequency, 420 + rpm * 720 + s.throttle * 520, 0.06);
       set(engineGain!.gain, 0.085 + s.throttle * 0.11, 0.06);
-      set(windGain!.gain, Math.min(0.1, (v / 44) ** 2 * 0.12), 0.12);
-      set(squealGain!.gain, s.loose ? 0.004 : Math.min(0.11, s.slide * 0.12 + s.drift * 0.05), 0.05);
-      set(rumbleGain!.gain, s.loose ? Math.min(0.12, 0.015 + v * 0.004) : 0, 0.08);
+      set(
+        windGain!.gain,
+        Math.min(
+          0.15,
+          (v / 44) ** 2 * 0.12 +
+            s.rain * 0.048 +
+            s.wet * Math.min(1, v / 22) * 0.035,
+        ),
+        0.12,
+      );
+      set(
+        squealGain!.gain,
+        s.loose
+          ? 0.004
+          : Math.min(
+              0.11,
+              s.slide * 0.12 * (1 - s.wet * 0.58) + s.drift * 0.05,
+            ),
+        0.05,
+      );
+      set(
+        rumbleGain!.gain,
+        s.loose ? Math.min(0.12, 0.015 + v * 0.004) : 0,
+        0.08,
+      );
       void dt;
     },
     silence() {

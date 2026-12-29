@@ -437,3 +437,109 @@ nav {
 #atlas button {
   padding: 7px 12px;
 }
+
+#atlas canvas {
+  cursor: crosshair;
+}
+#atlas button:disabled {
+  opacity: 0.45;
+}
+#atlas output {
+  color: #7deaff;
+}
+#gpsDistance {
+  position: fixed;
+  z-index: 4;
+  top: 17%;
+  left: 50%;
+  transform: translateX(-50%);
+  font: 800 13px Arial;
+  color: #e9ffff;
+  background: #06253abf;
+  border: 1px solid #58dfffaa;
+  box-shadow: 0 2px 14px #081e353d;
+  border-radius: 30px;
+  padding: 7px 14px;
+  pointer-events: none;
+}
+@media (max-height: 520px) {
+  #gpsDistance {
+    top: 21%;
+    font-size: 11px;
+    padding: 4px 9px;
+  }
+  #atlas canvas {
+    width: 46dvh;
+  }
+  #atlas button {
+    padding: 5px;
+  }
+  #atlas div {
+    font-size: 10px;
+  }
+}
+
+.routing #map {
+  opacity: calc(0.58 + var(--hud) * 0.42);
+  background: #081827cc;
+}
+
+@media (max-height: 430px) {
+  #atlas {
+    padding: 5px 8px;
+  }
+  #atlas canvas {
+    width: min(45dvh, 80vw);
+    margin: 4px auto;
+  }
+  #atlas button {
+    padding: 4px 6px;
+  }
+}
+
+#climateModes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 9px;
+  margin: 12px 0 19px;
+}
+#climateModes label {
+  margin: 0;
+  font-size: 11px;
+  color: #bbcede;
+  touch-action: pan-y;
+}
+#climateModes select {
+  display: block;
+  width: 100%;
+  background: #18304b;
+  color: white;
+  padding: 8px;
+  border-radius: 9px;
+  margin: 4px 0;
+  border: 1px solid #ffffff38;
+  cursor: pointer;
+}
+#conditions {
+  font-size: 12px;
+  color: #65ffdc;
+}
+#weatherTip {
+  position: fixed;
+  top: 26%;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 8px 14px;
+  background: #071627b8;
+  color: #a6fff0;
+  border-radius: 20px;
+  z-index: 6;
+  opacity: 0;
+  pointer-events: none;
+}
+#cameraSettings {
+  box-sizing: border-box;
+}
+#cameraSettings label {
+  touch-action: pan-y;
+}

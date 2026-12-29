@@ -37,7 +37,16 @@ export function makeTraffic(
     drivers.length,
   );
   brakes.frustumCulled = false;
-  scene.add(brakes);
+  const headlights = new T.InstancedMesh(
+    new T.BoxGeometry(0.36, 0.12, 0.06),
+    new T.MeshBasicMaterial({ color: 0xfff6dc, toneMapped: false }),
+    drivers.length * 2,
+  );
+  headlights.frustumCulled = false;
+  const lampMatrix = new T.Matrix4(),
+    bright = new T.Color(0xffeeee),
+    running = new T.Color(0x8b7777);
+  scene.add(brakes, headlights);
   const signs = new T.InstancedMesh(
     new T.CircleGeometry(0.252, 16),
     new T.MeshBasicMaterial(),
@@ -117,7 +126,8 @@ export function makeTraffic(
       });
     });
   }
-  function draw(alpha: number) {
+  function draw(alpha: number, lit = false) {
+    headlights.visible = lit;
     const code = phase(clock) + phase(clock, true);
     if (code !== last) {
       last = code;
@@ -147,13 +157,28 @@ export function makeTraffic(
         );
       fleet.setMatrixAt(i, mat);
       trim.setMatrixAt(i, mat);
-      if (braking) {
+      if (lit) {
+        for (const side of [-1, 1]) {
+          lampMatrix.copy(mat);
+          lampMatrix.elements[12] +=
+            side * 0.61 * Math.cos(heading) - Math.sin(heading) * 2.23;
+          lampMatrix.elements[14] -=
+            side * 0.61 * Math.sin(heading) + Math.cos(heading) * 2.23;
+          lampMatrix.elements[13] = 0.68;
+          headlights.setMatrixAt(i * 2 + (side + 1) / 2, lampMatrix);
+        }
+      }
+      if (braking || lit) {
+        brakes.setColorAt(count, braking ? bright : running);
+
         mat.elements[12] += Math.sin(heading) * 2.28;
         mat.elements[14] = mat.elements[14] + Math.cos(heading) * 2.28;
         mat.elements[13] = 0.73;
         brakes.setMatrixAt(count++, mat);
       }
     });
+    if (lit) headlights.instanceMatrix.needsUpdate = true;
+    if (brakes.instanceColor) brakes.instanceColor.needsUpdate = true;
     brakes.count = count;
     brakes.instanceMatrix.needsUpdate =
       fleet.instanceMatrix.needsUpdate =

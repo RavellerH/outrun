@@ -1,1 +1,1 @@
-export default { base: "./", assetsInclude: ["**/*.glb"] };
+export default { base: "./", assetsInclude: ["**/*.glb", "**/*.bin"] };

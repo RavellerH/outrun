@@ -1,15 +1,17 @@
+import type { navigation } from "./navigation";
 import { elevation } from "./terrain";
 export function atlas(
   draw: (g: CanvasRenderingContext2D) => void,
   pause: () => void,
   paused: () => boolean,
   pose: () => { x: number; z: number; angle: number },
+  gps: ReturnType<typeof navigation>,
 ) {
   const mini = document.getElementById("map")!;
   const panel = document.createElement("dialog");
   panel.id = "atlas";
   panel.innerHTML =
-    '<div><strong>SUNSET BAY</strong><button autofocus>Close ×</button></div><canvas width="900" height="1350"></canvas><div><span>● You</span> Road <b>━ Dirt trail</b></div>';
+    '<div><strong>SUNSET BAY</strong><button id="removePin">Clear</button><button autofocus>Close ×</button></div><canvas width="900" height="1350"></canvas><div><span>● You</span><output>Tap a road</output><b>━ Trail</b></div>';
   document.body.append(panel);
   const canvas = panel.querySelector("canvas")!,
     g = canvas.getContext("2d")!;
@@ -22,8 +24,11 @@ export function atlas(
     }
     resume = !paused();
     if (resume) pause();
-    const { x, z, angle } = pose();
     panel.showModal();
+    render();
+  }
+  function render() {
+    const { x, z, angle } = pose();
     g.save();
     g.fillStyle = "#102939";
     g.fillRect(0, 0, 900, 1350);
@@ -39,6 +44,9 @@ export function atlas(
         g.fillRect(i, j, 10, 10);
       }
     draw(g);
+    gps.draw(g, true);
+    panel.querySelector("output")!.textContent = gps.label || "Tap a road";
+    panel.querySelector<HTMLButtonElement>("#removePin")!.disabled = !gps.label;
     g.font = "bold 37px Arial";
     g.textAlign = "center";
     g.lineWidth = 9;
@@ -65,7 +73,20 @@ export function atlas(
     g.fill(arrow);
     g.restore();
   }
-  panel.querySelector("button")!.onclick = toggle;
+  panel.querySelector<HTMLButtonElement>("[autofocus]")!.onclick = toggle;
+  panel.querySelector<HTMLButtonElement>("#removePin")!.onclick = () => {
+    gps.clear();
+    render();
+  };
+  canvas.title = "Set waypoint on nearest road";
+  canvas.onclick = (e) => {
+    const rect = canvas.getBoundingClientRect();
+    const x = (((e.clientX - rect.left) * canvas.width) / rect.width - 387) * 2;
+    const z =
+      (((e.clientY - rect.top) * canvas.height) / rect.height - 765) * 2;
+    gps.set({ x, z }, pose());
+    render();
+  };
   panel.oncancel = (e) => {
     e.preventDefault();
     toggle();

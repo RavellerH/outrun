@@ -1,3 +1,7 @@
+import { splitInstances, viewDistance } from "./cells";
+import { weatherSystem } from "./weather";
+import meadowUrl from "./scenery/meadow.webp?inline";
+import { navigation } from "./navigation";
 import { atlas } from "./atlas";
 import { elevation } from "./terrain";
 import { makeTraffic } from "./traffic";
@@ -31,6 +35,9 @@ const scene = new T.Scene(),
   renderer = new T.WebGLRenderer({ antialias: true });
 document.body.prepend(renderer.domElement);
 renderer.info.autoReset = false;
+// Compress sunlit highlights before display conversion, without an extra render target.
+renderer.toneMapping = T.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.04;
 const mobile = matchMedia("(pointer:coarse)").matches || innerWidth < 850;
 let quality = 1,
   frames = 0,
@@ -58,13 +65,13 @@ function wall(x: number, z: number, w: number, d: number) {
     R.ColliderDesc.cuboid(w / 2, 3, d / 2).setTranslation(x, 1, z),
   );
 }
-scene.fog = new T.FogExp2(0xffdabc, 0.0021);
-scene.add(new T.HemisphereLight(0xfff2ed, 0xb6bbdf, 1.65));
-const light = new T.DirectionalLight(0xffd1a2, 2.25);
+scene.fog = new T.FogExp2(0xd9e1e9, 0.0018);
+scene.add(new T.HemisphereLight(0xc9e1ff, 0xb49c81, 1.56));
+const light = new T.DirectionalLight(0xffe5bf, 3.06);
 light.position.set(-80, 60, -90);
 scene.add(light);
 const sky = new T.Mesh(
-  new T.SphereGeometry(760, 48, 32),
+  new T.SphereGeometry(1320, 48, 32),
   new T.ShaderMaterial({
     side: T.BackSide,
     vertexShader: `varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
@@ -73,11 +80,11 @@ float hash(vec2 p){return fract(sin(dot(p,vec2(43.21,97.36)))*43758.545);}
 float noise(vec2 p){vec2 a=floor(p),b=fract(p);b=b*b*(3.-2.*b);return mix(mix(hash(a),hash(a+vec2(1,0)),b.x),mix(hash(a+vec2(0,1)),hash(a+1.),b.x),b.y);}
 void main(){
 vec3 p=normalize(v);float h=max(0.,p.y);float d=distance(p,normalize(vec3(-.32,.16,-1.)));
-vec3 c=mix(vec3(1.,.79,.59),vec3(.21,.52,.88),smoothstep(.02,.44,h));
+vec3 c=mix(vec3(.99,.89,.76),vec3(.13,.43,.73),smoothstep(.02,.44,h));
 vec2 q=p.xz/(.04+h)*1.45;
 float n=noise(q)*.5+noise(q*2.3)*.26+noise(q*5.)*.14+noise(q*12.)*.07+noise(q*30.)*.03;
-c=mix(c,mix(vec3(.82,.73,.75),vec3(1.,.98,.91),smoothstep(.48,.76,n)),smoothstep(.48,.63,n)*smoothstep(.04,.16,h));
-c+=vec3(.7,.46,.26)*exp(-8.*d);c=mix(c,vec3(1.,1.,.94),1.-smoothstep(.035,.037,d));gl_FragColor=vec4(c,1.);
+c=mix(c,mix(vec3(.58,.68,.77),vec3(1.,.98,.91),smoothstep(.48,.76,n)),smoothstep(.48,.63,n)*smoothstep(.04,.16,h));
+c+=vec3(.8,.53,.28)*exp(-7.*d)+vec3(.85,.69,.39)*exp(-25.*d);c=mix(c,vec3(1.,1.,.94),1.-smoothstep(.035,.037,d));gl_FragColor=vec4(c,1.);
 }`,
   }),
 );
@@ -141,7 +148,7 @@ mat.onBeforeCompile = (sh) => {
  if(abs(p.x)<86. && abs(p.y)<162.)dist=mod(p.y+75.,150.)-75.;
  float track=(p.y>209.&&p.y<269.&&abs(p.x)<45.)?1.:smoothstep(.12,.55,abs(abs(mod(dist,4.)-2.)-.86));
  vec3 grain=texture2D(paving,p*.18).rgb;
- diffuseColor.rgb=(.075+grain*.58+texture2D(paving,p.yx*.048).rgb*.21)*(.72+.28*track);
+ diffuseColor.rgb=(vec3(.031,.038,.047)+grain*.56+texture2D(paving,p.yx*.048).rgb*.19)*(.66+.34*track);
  }else if(abs(worldP.y-.08)<.001&&abs(p.x)>104.&&abs(p.x)<116.){
  vec2 tile=fract(p*.55);
  diffuseColor.rgb*=.75+.36*texture2D(paving,p*.12).r+.12*smoothstep(.0,.024,min(tile.x,tile.y));
@@ -248,7 +255,9 @@ border(0, -1440, 1280, 1);
 border(-380, -320, 520, 1);
 border(-420, 630, 1, 620);
 border(420, 630, 1, 620);
-border(0, 940, 840, 1);
+border(-212.25, 940, 415.5, 1);
+border(212.25, 940, 415.5, 1);
+border(0, 1070, 26, 1);
 border(-270, 320, 300, 1);
 border(900, 0, 1, 640);
 border(770, -320, 260, 1);
@@ -447,7 +456,16 @@ for (const side of [-1, 1]) {
   }
 }
 landmarks(scene, box, wall, mobile);
-const open = openworld(scene, box, wall, palm, mobile);
+const meadow = new T.TextureLoader().load(meadowUrl);
+meadow.wrapS = meadow.wrapT = T.RepeatWrapping;
+const open = openworld(scene, box, wall, palm, mobile, meadow);
+let updateScenery: ((x: number, z: number) => void) | undefined;
+import("./scenery")
+  .then((m) => m.scenery(scene, open.sceneryItems, mobile))
+  .then((update) => {
+    updateScenery = update;
+  })
+  .catch(console.error);
 const effects = createEffects(scene, mobile);
 const audio = createAudio();
 crowns.count = trunks.count = trees;
@@ -458,7 +476,7 @@ scene.add(blocks, crowns, trunks);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = T.PCFShadowMap;
 light.castShadow = true;
-light.position.set(-205, 245, -165);
+light.position.set(-108, 157, -302);
 Object.assign(light.shadow.camera, {
   left: -320,
   right: 320,
@@ -472,7 +490,8 @@ light.shadow.mapSize.setScalar(
   Math.min(renderer.capabilities.maxTextureSize, mobile ? 1024 : 2048),
 );
 light.shadow.bias = mobile ? -0.00165 : -0.00086;
-light.shadow.normalBias = 0.16;
+light.shadow.normalBias = 0.09;
+light.shadow.radius = 1.45;
 light.shadow.autoUpdate = false;
 light.shadow.needsUpdate = true;
 blocks.castShadow =
@@ -481,6 +500,11 @@ blocks.castShadow =
   blocks.receiveShadow =
     true;
 
+for (const batch of [blocks, crowns, trunks]) splitInstances(scene, batch, 115);
+for (const o of [...scene.children])
+  if (o instanceof T.InstancedMesh && o.name === "forest")
+    splitInstances(scene, o, 240);
+const cull = viewDistance(scene);
 const car = new T.Group(),
   cockpit = new T.Group();
 scene.add(car, cockpit);
@@ -793,7 +817,9 @@ hub.rotation.x = Math.PI / 2;
 steering.add(hub);
 part(0xe4ecfa, 0, 0, 0.032, 0.047, 0.01, 0.006, 0, steering);
 part(red, 0, 0.186, 0, 0.018, 0.046, 0.046, 0, steering);
+const paints: T.MeshPhysicalMaterial[] = [];
 const fallback = car.children.filter((o) => o !== shadow);
+const climate = weatherSystem(scene, sky, light, car, cockpit, mat, mobile);
 
 // Bake the dusk sky into a small environment map so the clear coat mirrors
 // warm horizon light, a blue zenith and a hot sun instead of a grey studio.
@@ -839,7 +865,7 @@ new GLTFLoader().load(
         // Clear-coated paint reads as metallic lacquer under the sunset sky.
         const gloss = new T.MeshPhysicalMaterial({
           name: paint.name,
-          color: paint.color.clone().setRGB(0.82, 0.24, 0.27),
+          color: paint.color.clone().setRGB(0.88, 0.076, 0.048),
           map: paint.map,
           normalMap: paint.normalMap,
           normalScale: paint.normalScale && paint.normalScale.clone(),
@@ -849,12 +875,12 @@ new GLTFLoader().load(
           alphaMap: paint.alphaMap,
           vertexColors: paint.vertexColors,
           side: paint.side,
-          roughness: 0.36,
+          roughness: 0.28,
           metalness: 0.4,
           clearcoat: 1,
           clearcoatRoughness: 0.07,
           envMap: reflections,
-          envMapIntensity: 0.62,
+          envMapIntensity: 0.53,
         });
         // Remove the baked tire and spoke surfaces from the single-piece coupe.
         gloss.onBeforeCompile = (shader) => {
@@ -871,6 +897,7 @@ new GLTFLoader().load(
               "#include <clipping_planes_fragment>\nvec2 arch=shellPos.yz-vec2(.36,shellPos.z<0.?-1.28:1.46); if(abs(shellPos.x)>.54 && dot(arch,arch)<.156816)discard;",
             );
         };
+        paints.push(gloss);
         o.material = gloss;
         paint.dispose();
       }
@@ -1138,6 +1165,10 @@ type Shot = {
     lateral: number;
     steer: number;
     drift: number;
+    frontSlip: number;
+    rearSlip: number;
+    slip: number;
+    lateralAcceleration: number;
   };
   drift: {
     chain: number;
@@ -1278,6 +1309,10 @@ function snapshot(): Shot {
       lateral: handling.lateral,
       steer: handling.steer,
       drift: handling.drift,
+      frontSlip: handling.frontSlip,
+      rearSlip: handling.rearSlip,
+      slip: handling.slip,
+      lateralAcceleration: handling.lateralAcceleration,
     },
     drift: {
       chain: driftScore.chain,
@@ -1427,9 +1462,14 @@ onkeydown = (e) => {
     prefs.close();
     return;
   }
-  if (e.target === startMenu || e.target instanceof HTMLInputElement) return;
+  if (
+    e.target instanceof HTMLSelectElement ||
+    e.target instanceof HTMLInputElement
+  )
+    return;
   if (e.code === "Space" || e.code.startsWith("Arrow")) e.preventDefault();
   if (e.repeat) return;
+  if (!e.ctrlKey && !e.metaKey && !e.altKey) climate.cycle(e.code);
   if (e.code === "KeyQ") signal.select(-1);
   if (e.code === "KeyE") signal.select(1);
   if (e.code === "KeyB") setRear(!rear);
@@ -1541,26 +1581,17 @@ function tick() {
     off,
     racing,
     ride.grade,
+    climate.state.wet,
   );
   const steeringAngle = handling.steer,
     side = handling.lateral;
   speed = handling.speed;
   ride.rate = handling.rate;
   // How hard the tires are sliding: used for skid marks, smoke and squeal.
-  const slipAngle = Math.abs(side) / Math.max(4, Math.abs(speed));
-  fxSlide = Math.min(
+  fxSlide = T.MathUtils.clamp(
+    (handling.slip - 0.052) * 6.4 + handling.drift * 0.62,
+    0,
     1,
-    Math.max(0, handling.drift * 0.95) +
-      Math.max(0, slipAngle - 0.2) * 2.6 +
-      (off && Math.abs(speed) > 5 ? 0.3 : 0) +
-      (handling.brake > 0.5 && Math.abs(speed) > 12 ? 0.45 : 0) +
-      (Math.abs(speed) > 37 ? 0.15 : 0) +
-      (gas !== 0 &&
-      handling.throttle > 0.8 &&
-      Math.abs(speed) > 1 &&
-      Math.abs(speed) < 5
-        ? 0.4
-        : 0),
   );
   fxLoose = off;
   brakingNow = !!brake;
@@ -1620,7 +1651,7 @@ function tick() {
     end.z,
     angle,
     (speed - ride.lastSpeed) * 60,
-    ride.rate * speed,
+    handling.lateralAcceleration,
   );
   ride.lastSpeed = speed;
   const travel = -(end.x - p.x) * Math.sin(mid) - (end.z - p.z) * Math.cos(mid);
@@ -1636,10 +1667,9 @@ function tick() {
     const distance =
       (travel + tire.x * da) * Math.cos(tire.steer) -
       (across + tire.z * da) * Math.sin(tire.steer);
-    tire.spin -= distance / radius;
+    tire.spin -= (distance / radius) * (tire.z > 0 ? 1 - handling.drift : 1);
   }
   yaw += (angle - yaw) * 0.12;
-  for (const l of lamps) l.emissive.set(brake ? 0xff9985 : 0xaf0015);
 }
 const ctx = (el("map") as HTMLCanvasElement).getContext("2d")!;
 function drawRoads(ctx: CanvasRenderingContext2D) {
@@ -1664,11 +1694,13 @@ const chartCtx = chart.getContext("2d")!;
 chartCtx.scale(chart.width / 1620, chart.height / 2600);
 chartCtx.translate(680, 1480);
 drawRoads(chartCtx);
+const gps = navigation(scene, open.routes, sampleRoad);
 atlas(
   drawRoads,
   pause,
   () => paused,
   () => ({ ...body.translation(), angle }),
+  gps,
 );
 function map(x: number, z: number) {
   ctx.clearRect(0, 0, 300, 300);
@@ -1679,6 +1711,7 @@ function map(x: number, z: number) {
   ctx.fillStyle = "#165270";
   ctx.fillRect(-1200, -320, 1080, 640);
   ctx.drawImage(chart, -680, -1480, 1620, 2600);
+  gps.draw(ctx, false);
   if (racing) {
     const [gx, gz] = gates[gate],
       d = Math.max(1, Math.hypot(gx - x, gz - z) / 130);
@@ -1780,18 +1813,29 @@ function frame(t: number) {
     pitch = T.MathUtils.lerp(prev.p, ride.pitch, alpha),
     roll = T.MathUtils.lerp(prev.rl, ride.roll, alpha),
     lift = T.MathUtils.lerp(prev.l, ride.lift, alpha);
-  traffic.draw(alpha);
+  traffic.draw(
+    alpha,
+    climate.state.daylight < 0.68 || climate.state.rain > 0.18,
+  );
   contact.position.set(x, 0, z);
   contact.rotation.y = heading;
 
-  const terrainPitch = ride.grade,
-    terrainRoll = roll;
+  const terrainPitch = Math.atan(
+      (tires[0].height + tires[1].height - tires[2].height - tires[3].height) /
+        5.48,
+    ),
+    terrainRoll = Math.atan(
+      (tires[1].height + tires[3].height - tires[0].height - tires[2].height) /
+        3.44,
+    );
   shadow.rotation.set(terrainPitch - Math.PI / 2, 0, terrainRoll, "ZXY");
   shadow.position.y = sampleRoad(x, z) + 0.023;
   for (const t of tires) {
     const height = T.MathUtils.lerp(t.oldHeight, t.height, alpha);
     t.patch.position.y = height + 0.024;
-    t.pivot.position.y = height + radius;
+    t.pivot.position.y = height + radius / Math.cos(terrainPitch);
+    t.pivot.rotation.order = "ZXY";
+    t.pivot.rotation.z = terrainRoll;
     t.pivot.rotation.y = T.MathUtils.lerp(t.oldSteer, t.steer, alpha);
     t.rotor.rotation.x = T.MathUtils.lerp(t.oldSpin, t.spin, alpha);
     t.patch.rotation.set(terrainPitch - Math.PI / 2, 0, terrainRoll, "ZXY");
@@ -1832,8 +1876,11 @@ function frame(t: number) {
     z,
     heading,
     speed,
+    frontSlip: handling.frontSlip,
+    rearSlip: handling.rearSlip + handling.drift * 0.19,
     slide: fxSlide,
     loose: fxLoose,
+    wet: climate.state.wet,
     sample: sampleRoad,
   });
   audio.step(paused ? 0 : dt, {
@@ -1844,6 +1891,8 @@ function frame(t: number) {
     drift: handling.drift,
     slide: fxSlide,
     loose: fxLoose,
+    rain: climate.state.rain,
+    wet: climate.state.wet,
     racing,
     paused,
   });
@@ -1873,7 +1922,17 @@ function frame(t: number) {
       driftHud.hidden = true;
     }
   }
+  climate.update(paused ? 0 : dt, inside && !rear, brakingNow);
+  for (const p of paints)
+    p.envMapIntensity =
+      0.075 + 0.455 * climate.state.daylight * (1 - 0.55 * climate.state.cloud);
+  for (const lamp of lamps)
+    lamp.emissive.set(
+      brakingNow ? 0xff9985 : climate.state.lights ? 0xe90010 : 0x500005,
+    );
   sky.position.copy(camera.position);
+  gps.update({ x, z, angle: heading }, t);
+  updateScenery?.(x, z);
   map(x, z);
   updateParking(x, z, heading, dt);
   const km = Math.round(Math.abs(speed) * 3.6);
@@ -1884,6 +1943,7 @@ function frame(t: number) {
     el("gear").textContent = direction < 0 ? "R" : "D";
     document.querySelector("progress")!.value = km;
   }
+  cull(x, z, Math.min(890, 2 / (scene.fog as T.FogExp2).density));
   renderer.info.reset();
   mirrors.capture(
     renderer,
@@ -1895,7 +1955,7 @@ function frame(t: number) {
     z,
     heading,
     t,
-    inside,
+    inside && !rear,
     !paused &&
       (z < 220 || Math.abs(speed) > 0.01 || Math.abs(ride.rate) > 0.002),
     quality,

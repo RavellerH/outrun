@@ -44,7 +44,7 @@ export function elevation(x: number, z: number) {
         heights[k + 1] * (1 - b) +
         heights[k + stride] * (1 - a);
 }
-export function highlands(scene: T.Scene, mobile: boolean) {
+export function highlands(scene: T.Scene, mobile: boolean, meadow?: T.Texture) {
   const canvas = document.createElement("canvas");
   canvas.width = mobile ? 2048 : 4096;
   canvas.height = (canvas.width * 7) / 8;
@@ -52,7 +52,7 @@ export function highlands(scene: T.Scene, mobile: boolean) {
   const scale = canvas.width / 1280;
   g.scale(scale, scale);
   g.translate(640, 1440);
-  g.fillStyle = "#829461";
+  g.fillStyle = "#78894f";
   g.fillRect(-640, -1440, 1280, 1120);
   let seed = 821;
   const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -80,6 +80,7 @@ export function highlands(scene: T.Scene, mobile: boolean) {
   for (let i = 0; i < pos.count; i++) pos.setY(i, heights[i]);
   geo.computeVertexNormals();
   const material = new T.MeshStandardMaterial({ map: tex, roughness: 1 });
+  material.name = "Highlands";
   material.onBeforeCompile = (shader) => {
     shader.vertexShader =
       "varying vec2 field;\n" +
@@ -87,13 +88,21 @@ export function highlands(scene: T.Scene, mobile: boolean) {
         "#include <begin_vertex>",
         "#include <begin_vertex>\nfield=position.xz;",
       );
+    shader.uniforms.meadow = { value: meadow };
     shader.fragmentShader =
+      "uniform sampler2D meadow;\n" +
       "varying vec2 field;\n" +
       shader.fragmentShader.replace(
         "#include <map_fragment>",
         `#include <map_fragment>
  vec2 grain=floor(field*16.);
- diffuseColor.rgb*=.86+.24*fract(52.982*fract(dot(grain,vec2(.06711,.00584))));
+ float vegetation=smoothstep(.012,.055,diffuseColor.g-diffuseColor.b)*smoothstep(-.035,.01,diffuseColor.g-diffuseColor.r);
+ float patchTone=sin(field.x*.068+sin(field.y*.16))*sin(field.y*.085+sin(field.x*.13));
+ vec3 fieldDetail=texture2D(meadow,field*.047).rgb;
+ float textureVariation=dot(fieldDetail-vec3(.446,.381,.143),vec3(.95,1.42,.64));
+ diffuseColor.rgb*=1.+clamp(textureVariation,-.52,.52)*mix(.21,1.,vegetation);
+ diffuseColor.rgb*=1.+vegetation*(.24*patchTone+.11*sin(field.x*.78+field.y*.37));
+ diffuseColor.rgb*=.94+.12*(fract(52.982*fract(dot(grain,vec2(.06711,.00584))))-.5)*(1.-smoothstep(.4,2.,length(fwidth(field))*16.));
  `,
       );
   };

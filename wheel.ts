@@ -38,7 +38,7 @@ export function createWheel() {
     if (id === e.pointerId) {
       id = null;
       last = null;
-      delay = 16;
+      delay = 5;
     }
   };
   control.oncontextmenu = (e) => e.preventDefault();
@@ -62,7 +62,7 @@ export function createWheel() {
       if (key) {
         // Holding a key winds the wheel progressively, with finer input at speed.
         const target = (-key * limit) / (1 + 0.004 * velocity * velocity);
-        const rate = (value * target < 0 ? 680 : 485) / (1 + 0.008 * velocity);
+        const rate = (value * target < 0 ? 930 : 625) / (1 + 0.017 * velocity);
         const step = (rate * Math.PI) / 10800;
         const remaining = target - value;
         // Rate-limited wind-up that eases into the stop instead of hitting it flat.
@@ -77,7 +77,7 @@ export function createWheel() {
       } else if (delay > 0) delay--;
       else {
         // Proportional self-centering keeps the release smooth at every speed.
-        const k = (0.07 + 0.002 * velocity) * Math.min(1, velocity / 3);
+        const k = (0.088 + 0.002 * velocity) * Math.min(1, velocity / 3);
         if (k > 0) {
           value -= value * k;
           if (Math.abs(value) < 0.004) value = 0;

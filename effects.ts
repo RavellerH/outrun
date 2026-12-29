@@ -71,10 +71,18 @@ void main(){vec2 d=gl_PointCoord-0.5;float a=smoothstep(0.5,0.06,length(d));if(a
   let nextPuff = 0;
   const pool: (Puff | undefined)[] = [];
 
-  function mark(x: number, y: number, z: number, heading: number, length: number, width: number) {
+  function mark(
+    x: number,
+    y: number,
+    z: number,
+    heading: number,
+    length: number,
+    width: number,
+    pitch: number,
+  ) {
     if (length < 0.02) return;
     dummy.position.set(x, y, z);
-    dummy.rotation.set(0, heading, 0);
+    dummy.rotation.set(pitch, heading, 0, "YXZ");
     dummy.scale.set(width, 1, length);
     dummy.updateMatrix();
     skid.setMatrixAt(nextMark, dummy.matrix);
@@ -96,7 +104,21 @@ void main(){vec2 d=gl_PointCoord-0.5;float a=smoothstep(0.5,0.06,length(d));if(a
   ) {
     let p = pool[nextPuff];
     if (!p) {
-      p = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, age: 0, life: 0, size: 0, grow: 0, r: 0, g: 0, b: 0 };
+      p = {
+        x: 0,
+        y: 0,
+        z: 0,
+        vx: 0,
+        vy: 0,
+        vz: 0,
+        age: 0,
+        life: 0,
+        size: 0,
+        grow: 0,
+        r: 0,
+        g: 0,
+        b: 0,
+      };
       pool[nextPuff] = p;
     }
     nextPuff = (nextPuff + 1) % smokeCount;
@@ -120,6 +142,8 @@ void main(){vec2 d=gl_PointCoord-0.5;float a=smoothstep(0.5,0.06,length(d));if(a
   const trails = [
     { x: 0, z: 0, y: 0, on: false },
     { x: 0, z: 0, y: 0, on: false },
+    { x: 0, z: 0, y: 0, on: false },
+    { x: 0, z: 0, y: 0, on: false },
   ];
   return {
     clear() {
@@ -136,8 +160,11 @@ void main(){vec2 d=gl_PointCoord-0.5;float a=smoothstep(0.5,0.06,length(d));if(a
         z: number;
         heading: number;
         speed: number;
+        frontSlip: number;
+        rearSlip: number;
         slide: number;
         loose: boolean;
+        wet: number;
         sample: (x: number, z: number) => number;
       },
     ) {
@@ -145,15 +172,25 @@ void main(){vec2 d=gl_PointCoord-0.5;float a=smoothstep(0.5,0.06,length(d));if(a
         sn = Math.sin(s.heading);
       const vx = -sn * s.speed,
         vz = -c * s.speed;
-      const dust = s.loose;
-      const strength = Math.min(1, s.slide + (dust && Math.abs(s.speed) > 4 ? 0.28 : 0));
-      // Rear tires lay rubber when sliding or braking hard on tarmac. Segments
-      // are merged until long enough, so marks persist for several seconds.
-      const marking = s.slide > 0.22 && Math.abs(s.speed) > 1.5 && !dust;
-      for (let i = 0; i < 2; i++) {
-        const side = i ? 0.86 : -0.86;
-        const tx = s.x + side * c + 1.46 * sn,
-          tz = s.z - side * sn + 1.46 * c;
+      const spray = s.wet > 0.2 && Math.abs(s.speed) > 4;
+      const dust = s.loose && !spray;
+      const strength = Math.min(
+        1,
+        s.slide +
+          (spray ? s.wet * 0.58 : 0) +
+          (dust && Math.abs(s.speed) > 4 ? 0.28 : 0),
+      );
+      // Lay rubber only at the axle that exceeded its slip threshold.
+      for (let i = 0; i < 4; i++) {
+        const axle = i < 2 ? -1.28 : 1.46;
+        const marking =
+          (i < 2 ? s.frontSlip : s.rearSlip) > 0.105 &&
+          Math.abs(s.speed) > 2 &&
+          !dust &&
+          !spray;
+        const side = i % 2 ? 0.86 : -0.86,
+          tx = s.x + side * c + axle * sn,
+          tz = s.z - side * sn + axle * c;
         const trail = trails[i];
         if (!marking) {
           trail.on = false;
@@ -162,7 +199,7 @@ void main(){vec2 d=gl_PointCoord-0.5;float a=smoothstep(0.5,0.06,length(d));if(a
         if (!trail.on) {
           trail.x = tx;
           trail.z = tz;
-          trail.y = s.sample(tx, tz) + 0.028;
+          trail.y = s.sample(tx, tz);
           trail.on = true;
           continue;
         }
@@ -177,6 +214,7 @@ void main(){vec2 d=gl_PointCoord-0.5;float a=smoothstep(0.5,0.06,length(d));if(a
             Math.atan2(-dx, -dz),
             len,
             Math.min(0.3, 0.17 + s.slide * 0.1),
+            Math.atan2(s.sample(tx, tz) - trail.y, len),
           );
           trail.x = tx;
           trail.z = tz;
@@ -184,21 +222,25 @@ void main(){vec2 d=gl_PointCoord-0.5;float a=smoothstep(0.5,0.06,length(d));if(a
         }
       }
       // Smoke/dust rate scales with slide strength and speed.
-      const rate = strength * (dust ? 26 : 34) * Math.min(1, Math.abs(s.speed) / 9);
+      const rate =
+        strength * (dust ? 26 : 34) * Math.min(1, Math.abs(s.speed) / 9);
       carry += rate * dt;
       let spawn = Math.floor(carry);
       carry -= spawn;
       while (spawn-- > 0) {
         const side = Math.random() < 0.5 ? -1 : 1;
-        const rear = Math.random() < 0.72;
+        const rear =
+          spray || dust ? Math.random() < 0.72 : s.rearSlip >= s.frontSlip;
         const lx = side * 0.86,
           lz = rear ? 1.46 : -1.28;
         const px = s.x + lx * c + lz * sn,
           pz = s.z - lx * sn + lz * c;
         const py = s.sample(px, pz) + 0.14;
-        const color: [number, number, number] = dust
-          ? [0.72, 0.66, 0.5]
-          : [0.74, 0.74, 0.77];
+        const color: [number, number, number] = spray
+          ? [0.55, 0.72, 0.86]
+          : dust
+            ? [0.72, 0.66, 0.5]
+            : [0.74, 0.74, 0.77];
         puff(
           px + (Math.random() - 0.5) * 0.25,
           py,
@@ -209,7 +251,11 @@ void main(){vec2 d=gl_PointCoord-0.5;float a=smoothstep(0.5,0.06,length(d));if(a
           dust ? 0.9 + Math.random() * 0.6 : 0.7 + Math.random() * 0.5,
           dust ? 1.7 : 1.3,
           color,
-          dust ? 1.0 + Math.random() * 0.7 : 0.75 + Math.random() * 0.55,
+          spray
+            ? 0.37
+            : dust
+              ? 1.0 + Math.random() * 0.7
+              : 0.75 + Math.random() * 0.55,
         );
       }
       for (let i = puffs.length - 1; i >= 0; i--) {

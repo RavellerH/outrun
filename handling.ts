@@ -7,7 +7,12 @@ export class Handling {
   lateral = 0;
   steer = 0;
   drift = 0;
+  frontSlip = 0;
+  rearSlip = 0;
+  slip = 0;
+  lateralAcceleration = 0;
   reset() {
+    this.frontSlip = this.rearSlip = this.slip = this.lateralAcceleration = 0;
     this.throttle =
       this.brake =
       this.rate =
@@ -27,6 +32,7 @@ export class Handling {
     loose: boolean,
     trial: boolean,
     grade = 0,
+    wet = 0,
   ) {
     const v = Math.abs(forward);
     const brakingNow = braking || handbrake;
@@ -42,7 +48,7 @@ export class Handling {
     const power = gas > 0 ? 1 - 0.22 * Math.min(1, v / 44) ** 2 : 1;
     const thrust =
       this.throttle * (gas < 0 ? 2.18 : trial ? 6.85 : 4.8) * power;
-    const friction = loose ? 4.5 : 9.15;
+    const friction = (loose ? 4.5 : 9.15) * (1 - wet * (loose ? 0.22 : 0.29));
     // The handbrake locks the rear at parking speeds and breaks traction above
     // walking pace so it can rotate the car into a slide.
     const handbrakeDrift = handbrake && v >= 7;
@@ -50,7 +56,9 @@ export class Handling {
       (Number(handbrakeDrift) - this.drift) * (handbrakeDrift ? 0.09 : 0.06);
     const stop = Math.min(
       friction,
-      this.brake * (handbrake ? (handbrakeDrift ? 3.1 : 9.2) : 5.65),
+      this.brake *
+        (1 - wet * 0.22) *
+        (handbrake ? (handbrakeDrift ? 3.1 : 9.2) : 5.65),
     );
     // Lifting off the throttle adds a little engine braking.
     const coast = !gas && !brakingNow ? 0.5 + 0.03 * v : 0;
@@ -61,7 +69,12 @@ export class Handling {
     const gravity =
       9.81 * Math.sin(grade) * Math.sign(forward) * Math.min(1, v / 1.4);
     const slowing = drag + stop + gravity;
-    const drive = forward + (brakingNow || !gas ? 0 : thrust / 60);
+    const drive =
+      forward +
+      (brakingNow || !gas
+        ? 0
+        : (Math.sign(thrust) * Math.min(friction * 0.88, Math.abs(thrust))) /
+          60);
     this.speed = Math.max(
       -4,
       Math.min(
@@ -69,49 +82,69 @@ export class Handling {
         Math.sign(drive) * Math.max(0, Math.abs(drive) - slowing / 60),
       ),
     );
-    const speedAbs = Math.abs(this.speed);
-    // At walking speed use the wheelbase directly. At speed the tire force
-    // available for cornering falls as more grip goes into braking.
-    const reserved = Math.min(0.97, Math.abs(thrust - stop) / friction);
-    const grip =
-      friction *
-      Math.sqrt(1 - reserved * reserved) *
-      (handbrake && !handbrakeDrift ? 0.68 : 1);
-    // Speed-sensitive steering lock: full lock for car parks, a much narrower
-    // angle at speed so the available grip is spread across the whole input
-    // range instead of saturating just off centre.
-    const lock = Math.min(
-      0.53,
-      Math.atan((7 * grip * 2.74) / Math.max(1, speedAbs * speedAbs)),
-    );
-    // Easing the actual wheel angle stops the front tires snapping between
-    // lock steps and gives the yaw rate target a smooth ramp.
-    this.steer += (turn * lock - this.steer) * (speedAbs < 3 ? 0.45 : 0.28);
-    const kinematic = (this.speed * Math.tan(this.steer)) / 2.74;
-    // Sliding rears give up lateral grip, so the yaw target grows while the
-    // handbrake is held and the car keeps rotating past the grip limit.
-    const budget = grip * (1 - 0.52 * this.drift);
-    const maximum = budget / Math.max(0.2, v);
-    const desired =
-      maximum * Math.tanh(kinematic / maximum) * (1 + 0.85 * this.drift);
-    // Second-order response: steering ease feeds a damped yaw rate, so turn-in
-    // and weight transfer feel progressive rather than switching on and off.
-    this.rate +=
-      (desired - this.rate) *
-      (v < 2 ? 0.5 : handbrakeDrift ? 0.26 : loose ? 0.12 : 0.2);
-    if (Math.abs(this.speed) < 0.035) this.rate = 0;
-    // At low speed the rear axle follows its own heading without lateral slip.
-    const slip = Math.min(
-      0.92,
-      v * v * (loose ? 0.0027 : 0.00095) + this.drift * 0.05,
-    );
-    const targetSide = -1.46 * this.rate * (1 - slip);
-    this.lateral +=
-      (targetSide - side) *
-      (v < 3 ? 0.85 : loose ? 0.16 : 0.39 - this.drift * 0.2);
-    if (!this.rate && v < 0.05) {
-      this.lateral = 0;
-      this.drift = 0;
+    // Dynamic bicycle, lateral velocity positive to the right, yaw positive left.
+    // Distances measured from the chassis origin to the rendered tire axles.
+    const front = 1.28,
+      rear = 1.46,
+      base = front + rear;
+    const u = this.speed,
+      pace = Math.abs(u);
+    // Preserve the steering ratio around centre. Limit only the large inputs at speed.
+    const limit = Math.min(0.53, 0.035 + 36 / (pace * pace + 1));
+    const aim = turn * 0.53;
+    const wheelAngle = limit * Math.tanh(aim / limit);
+    const blend = Math.max(0, Math.min(1, (u - 3) / 4));
+    this.steer +=
+      (aim + (wheelAngle - aim) * blend - this.steer) * (0.45 - 0.19 * blend);
+    const parkingRate = (u * Math.tan(this.steer)) / base;
+    if (blend === 0) {
+      this.rate = parkingRate;
+      this.lateral = -rear * parkingRate;
+      this.frontSlip = this.rearSlip = this.slip = 0;
+      this.lateralAcceleration = parkingRate * u;
+      if (pace < 0.035) {
+        this.rate = this.lateral = this.drift = 0;
+      }
+      return;
     }
+    const longitudinal = brakingNow
+      ? -stop
+      : gas
+        ? Math.min(thrust, friction * 0.88)
+        : 0;
+    const frontLoad = rear / base - (longitudinal * 0.48) / (9.81 * base);
+    const combined =
+      friction * Math.sqrt(Math.max(0.09, 1 - (longitudinal / friction) ** 2));
+    const maxF = combined * frontLoad,
+      maxR = combined * (1 - frontLoad) * (1 - 0.48 * this.drift);
+    let yaw = this.rate,
+      right = side,
+      scrub = 0,
+      force = 0;
+    // Substeps stabilize the stiff lateral response at urban speeds.
+    for (let i = 0; i < 3; i++) {
+      const af = this.steer + Math.atan2(right - front * yaw, u);
+      const ar = Math.atan2(right + rear * yaw, u);
+      const f = maxF * Math.tanh((af * 61) / maxF);
+      const r = maxR * Math.tanh((ar * 72) / maxR);
+      force = f * Math.cos(this.steer) + r;
+      const yawAccel = (front * f * Math.cos(this.steer) - rear * r) / 1.72;
+      yaw += (yawAccel - yaw * (0.7 + this.drift * 0.55)) / 180;
+      const yawLimit = (friction * (1 + this.drift * 0.48)) / u;
+      yaw = Math.max(-yawLimit, Math.min(yawLimit, yaw));
+      right += (yaw * u - force) / 180;
+      this.frontSlip = Math.abs(af) * blend;
+      this.rearSlip = Math.abs(ar) * blend;
+      scrub = Math.max(Math.abs(af), Math.abs(ar));
+    }
+    this.lateralAcceleration = force;
+    this.rate = parkingRate + (yaw - parkingRate) * blend;
+    this.lateral = -rear * parkingRate + (right + rear * parkingRate) * blend;
+    this.slip = blend * scrub;
+    // Energy lost as the contact patches scrub across the road.
+    this.speed = Math.max(
+      0,
+      u - Math.min(3.5, Math.abs(force) * this.slip) / 60,
+    );
   }
 }

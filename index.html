@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<script type="module" crossorigin src="./assets/index-DxIqrYN6.js"></script>
+<link rel="modulepreload" crossorigin href="./assets/GLTFLoader-tymMFKyV.js">
+<link rel="modulepreload" crossorigin href="./assets/terrain-Dr_OxVWZ.js">
+
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover"
+  /><title>Outrun • Sunset Bay</title>
+  <style>*{box-sizing:border-box;touch-action:none;-webkit-user-select:none;user-select:none}body{color:#fff;background:#132440;margin:0;font:700 13px Arial;overflow:hidden}canvas{display:block}header,nav,footer,aside,#map,#touch,#load{position:fixed}header{letter-spacing:-2px;text-shadow:0 2px 9px #17203588;font:italic 1000 clamp(22px,3vw,40px) Arial;top:4%;left:4%}em{color:#55ffdb}small{letter-spacing:2px;margin-top:4px;font:800 10px Arial;display:block}nav{gap:7px;display:flex;top:4%;right:4%}button,footer,aside,#map{color:#fff;background:#0b172bd9;border:1px solid #ffffff42;border-radius:16px;box-shadow:0 5px 18px #08142733}button{cursor:pointer;padding:12px;font:700 13px Arial}button:active,.on{color:#092137;background:#54fbd1}footer,#load{white-space:nowrap;padding:16px;bottom:5%;left:50%;transform:translate(-50%)}#load{background:#122039;border-radius:15px;bottom:50%}kbd{background:#ffffff29;border-radius:5px;margin:3px;padding:5px}aside{text-align:right;padding:12px 20px;bottom:5%;right:4%}strong{letter-spacing:-3px;font:italic 900 52px Arial}#gear{color:#58ffdf;margin-right:18px;font-size:20px}progress{accent-color:#55ffdb;width:145px;height:6px;display:block}#map{border-radius:50%;width:148px;bottom:5%;left:4%}#touch{justify-content:space-between;width:100%;padding:0 3%;display:none;bottom:5%}#touch button{width:clamp(58px,10vw,90px);height:68px;padding:2px;font-size:14px}#touch .gas{color:#123;background:#55ffda}#touch .gas.on{background:#fff}@media (pointer:coarse),(width<=1040px){footer{display:none}#touch{display:flex}#map{width:88px;bottom:calc(5% + 80px)}aside{padding:7px 12px;bottom:calc(5% + 80px)}strong{font-size:30px}progress{width:100px}nav button{padding:10px;font-size:11px}small{font-size:8px}header{top:4%}}#status{text-shadow:0 1px 4px #000;white-space:pre;font-style:italic;position:fixed;top:15%;left:4%}#status:not(:empty){background:#101726ad;border-left:4px solid #51ffcb;padding:10px}#touch button{vertical-align:bottom}aside{background:linear-gradient(120deg,#12203b33,#091328ce);border:none}@media (width<=570px){nav{top:11%;left:4%;right:auto}#status{top:19%}}@media (height<=480px){#status{font-size:10px;top:18%}#map{width:66px}#touch button{height:55px}aside,#map{bottom:calc(5% + 63px)}}@media (pointer:coarse),(width<=1040px){#touch{pointer-events:none;--wheel:min(42vh, 39vw, 200px);align-items:flex-end;bottom:3%}#touch>*{pointer-events:auto}#wheel{width:var(--wheel);height:var(--wheel);cursor:grab;filter:drop-shadow(0 3px 6px #0006);border-radius:50%;position:relative}#wheel *{pointer-events:none}#rim{width:100%;height:100%;display:block}#degrees{color:#65ffdf;white-space:nowrap;font:700 clamp(10px,1.6vw,14px) Arial;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%)}#map{width:min(18vh,20vw,88px);bottom:calc(5% + min(42vh,39vw,200px))}#touch button{border-radius:18px;height:min(24vh,96px)}aside{bottom:calc(5% + min(24vh,96px))}}@media (height<=430px){#status{padding:6px;top:16%;left:25%}#map{width:15vh}}#gear{border-radius:9px;margin-right:10px;padding:6px 10px;font-size:16px}#gear:after{content:" ⇄";font-size:12px}#notice:not(:empty){text-align:center;background:#111e32e8;border-radius:10px;padding:10px;position:fixed;top:29%;left:50%;transform:translate(-50%)}@media (width<=490px){nav{gap:3px}nav button{padding:9px 6px;font-size:10px}}@media (width>=1041px) and (width<=1240px){footer{padding:12px;font-size:10px}}#start{cursor:pointer;color:#fff;background:#0b172bcc;border:1px solid #fff5;border-radius:10px;margin-top:8px;padding:6px 8px;font:600 12px Arial;display:block}#start:disabled{display:none}@media (width<=570px){#start{position:absolute;top:-7px;left:110%}}@media (height>=431px){#status{top:max(122px,16%)}}#drift{text-align:right;pointer-events:none;text-shadow:0 2px 10px #000c;font-style:italic;position:fixed;top:42%;right:4%}#drift[hidden]{display:none}#drift b{letter-spacing:1px;color:#fff;font-size:clamp(22px,3.4vw,42px);font-weight:900;display:block}#drift em{color:#5ff8df;margin-left:6px;font-size:clamp(14px,2vw,22px);font-weight:800}#drift small{letter-spacing:1px;color:#ffd88a;opacity:.92;font:700 11px Arial;display:block}#drift.bank b,#drift.bank em{color:#ffd24a}@media (height<=480px){#drift{top:38%}}</style>
+  <canvas id="guides"></canvas>
+  <div id="rearLabel">REAR VIEW</div>
+  <div id="signals">
+    <button id="leftSignal" aria-label="Left signal" title="Left signal (Q)">
+      ←
+    </button>
+    <button id="rear" title="Toggle rear camera (B)">Rear · B</button>
+    <button id="rightSignal" aria-label="Right signal" title="Right signal (E)">
+      →
+    </button>
+  </div>
+  <section hidden id="cameraSettings">
+    <button id="closePanel" aria-label="Close settings">×</button>
+    <h3>Drive settings</h3>
+    <div id="conditions"></div>
+    <div id="climateModes">
+      <label
+        >Time · T<select aria-label="Time" id="period">
+          <option>Cycle</option>
+          <option>Night</option>
+          <option>Sunset</option>
+          <option>Day</option>
+        </select></label
+      >
+      <label
+        >Weather · H<select aria-label="Weather" id="weather">
+          <option>Dynamic</option>
+          <option>Rain</option>
+          <option>Cloudy</option>
+          <option>Clear</option>
+        </select></label
+      >
+      <label
+        >Lights · L<select aria-label="Headlights" id="lights">
+          <option>Auto</option>
+          <option>On</option>
+          <option>Off</option>
+        </select></label
+      >
+      <label
+        >Wipers · V<select aria-label="Wipers" id="wipers">
+          <option>Auto</option>
+          <option>Slow</option>
+          <option>Fast</option>
+          <option>Off</option>
+        </select></label
+      >
+    </div>
+    <h3>Camera &amp; HUD</h3>
+    <label
+      >Driver field of view <output id="driverFovValue"></output
+      ><input type="range" min="48" max="95" value="68" id="driverFov"
+    /></label>
+    <label
+      >Chase field of view <output id="chaseFovValue"></output
+      ><input type="range" min="42" max="85" value="55" id="chaseFov"
+    /></label>
+    <label
+      >HUD opacity <output id="opacityValue"></output
+      ><input type="range" min="25" max="100" value="76" id="opacity"
+    /></label>
+    <label
+      ><input type="checkbox" id="automatic" checked /> Rear camera in
+      reverse</label
+    >
+    <label
+      ><input type="checkbox" id="sensorSound" checked /> Parking sensor
+      beeps</label
+    >
+    <label
+      ><input type="checkbox" id="sound" checked /> Engine and tire audio</label
+    ><button id="motion">Dynamic</button>
+  </section>
+  <div id="weatherTip"></div>
+  <div id="notice"></div>
+  <div id="range" hidden></div>
+  <button id="retry" hidden>Restart</button>
+  <button id="rewind" hidden>Rewind</button>
+  <header>
+    OUT<em>RUN</em><small>SUNSET BAY</small
+    ><select
+      id="start"
+      aria-label="Starting location"
+      title="Choose a starting location"
+    >
+      <option>Marina</option>
+      <option>Pine Ridge</option>
+      <option>Practice Lot</option>
+      <option>Reverse Bay</option>
+      <option>Parallel Parking</option>
+      <option>Intersection</option>
+      <option>Pine Ridge Pass</option>
+      <option>Harbor Beach</option>
+      <option>Airfield</option>
+      <option>Pine Ridge Summit</option>
+      <option>Highland Loop</option>
+    </select>
+  </header>
+  <div id="status"></div>
+  <div id="drift" hidden>
+    <b id="driftChain"></b><em id="driftMult"></em>
+    <small id="driftTotal"></small>
+  </div>
+  <nav>
+    <button id="run">Time trial</button><button id="cam">Chase · C</button
+    ><button
+      id="hudBtn"
+      title="Weather, lights, camera and HUD"
+      aria-label="Camera settings"
+      aria-expanded="false"
+    >
+      ⚙</button
+    ><button id="reset">Reset · R</button><button id="pause">Ⅱ</button>
+  </nav>
+  <canvas id="map" width="300" height="300"></canvas>
+  <aside>
+    <button
+      id="gear"
+      title="Switch Drive / Reverse (G)"
+      aria-label="Switch Drive or Reverse"
+    >
+      D</button
+    ><strong id="speed">0</strong> km/h<progress value="0" max="160"></progress>
+    <div id="best">Best --</div>
+  </aside>
+  <footer>
+    <kbd>W</kbd> Gas　<kbd>A</kbd><kbd>D</kbd> Steer　<kbd>S</kbd> Brake
+    <kbd>G</kbd> D/R　<kbd>Space</kbd> Handbrake　Drag to look　<kbd>F</kbd>
+    Center
+  </footer>
+  <div id="touch">
+    <div id="wheel" aria-label="Steering wheel">
+      <svg viewBox="-100 -100 200 200" id="rim">
+        <defs>
+          <linearGradient id="trim" x2="0" y2="1">
+            <stop stop-color="#ccd6dc" />
+            <stop offset=".52" stop-color="#5b6675" />
+            <stop offset="1" stop-color="#bccad2" />
+          </linearGradient>
+        </defs>
+        <circle r="86" fill="none" stroke="#060912" stroke-width="24" />
+        <circle r="86" fill="none" stroke="#2b3241" stroke-width="17" />
+        <circle r="92" fill="none" stroke="#737985" stroke-width="1.6" />
+        <path
+          d="M-88 -12H88V10L31 23L12 86H-12L-31 23L-88 10Z"
+          fill="url(#trim)"
+          stroke="#111725"
+          stroke-width="4"
+        />
+        <path d="M-85 -10H85V4L16 15L6 78H-6L-16 15L-85 4Z" fill="#121826" />
+        <circle r="35" fill="#0c121d" stroke="#566074" stroke-width="3" />
+        <path d="M0 -97V-75" stroke="#54ffcf" stroke-width="10" /></svg
+      ><output id="degrees">0°</output>
+    </div>
+    <div>
+      <button data-k="KeyS">BRAKE</button>
+      <button class="gas" data-k="KeyW">GAS</button>
+    </div>
+  </div>
+  <div id="load">Loading Sunset Bay…</div>
+</html>
